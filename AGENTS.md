@@ -307,6 +307,39 @@ Plain pytest. No cloud, no external services, no special test environment.
   `unittest.mock.patch`, and patch it where the code under test uses it.
 * Keep tests small: one behavior per test.
 
+## Design Decisions
+Use this when asked to design something, or when an initial high-level design or architecture
+choice is needed. It is for the design and understanding stage only. Don't use it for every
+implementation answer, bug fix or small change.
+
+State each significant decision in one short sentence per part, in this order:
+
+1. **The choice.** "I'll use X."
+2. **The gain.** "That gives us A."
+3. **The cost.** "It costs us B."
+4. **The reason.** "I accept B because of requirement R."
+5. **The alternative.** "If R changed, I'd use Y."
+
+Parts 4 and 5 carry the signal. They tie the decision to a requirement and show that another
+option was considered. Parts 1 to 3 alone are a comparison, not a decision.
+
+Example:
+* **Choice:** a cache in front of the database.
+* **Gain:** most reads skip the database, so reads are fast.
+* **Cost:** a window where a user can see stale data.
+* **Reason:** the feed may be a few seconds behind.
+* **Alternative:** for account balances, no cache.
+
+Rules
+* Write it in short, plain words. One sentence per part, no long essays.
+* Cover only the decisions that matter: storage, sync vs async, consistency, API style, how to
+  split the work. Skip trivial choices.
+* Name the requirement the decision depends on. If a requirement is unknown, say so and state the
+  assumption (see MVP Delivery).
+* Always give a real alternative and the condition that would flip the decision. Never write
+  "none".
+* Record the final decisions in the README under "Design decisions", in the same five parts.
+
 ## MVP Delivery
 For a short feature or MVP task, ship the smallest thing that works, and prove it.
 * **Scope.** Build only what the requirements state. No extra features, config options or
