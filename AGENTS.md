@@ -3,6 +3,20 @@
 Coding conventions for every agent working in this repo. Python only. Follow them when writing
 code and when reviewing it.
 
+## Project Structure
+```
+project/        the Python package (import as `project.<...>`)
+  lib/          shared, reusable code: models, clients, helpers. No feature logic.
+  impl/         feature implementations. Imports from lib; lib never imports from impl.
+tests/          pytest tests, one `test_<source_file>.py` per source file
+setup/          requirements files, generated from uv.lock by `setup/export_requirements.sh`
+pyproject.toml  source of truth for dependencies. Add them with `uv add`, never edit by hand.
+```
+* Dependencies live in `pyproject.toml`. After changing them, run `setup/export_requirements.sh`
+  and commit the regenerated `setup/requirements*.txt`.
+* Put new code in `project/impl/` (or `project/lib/` if more than one feature will use it).
+  Add the empty `__init__.py` for every new package folder.
+
 ## Imports
 * All imports at the top of the file. No lazy imports inside functions, except to break a circular
   import or to avoid loading a heavy SDK at module load. Then add an inline comment with the reason.
