@@ -262,6 +262,27 @@ Plain pytest. No cloud, no external services, no special test environment.
   `unittest.mock.patch`, and patch it where the code under test uses it.
 * Keep tests small: one behavior per test.
 
+## MVP Delivery
+For a short feature or MVP task, ship the smallest thing that works, and prove it.
+* **Scope.** Build only what the requirements state. No extra features, config options or
+  abstractions "for later". Put skipped ideas in a "Next steps" list in the README.
+* **Requirements first.** Before coding, list the requirements and any ambiguities. Write the
+  assumptions you made in the README. A documented assumption beats a silent guess.
+* **Definition of done.**
+  * A fresh clone works with `uv sync && uv run pytest`.
+  * The main flow and at least one failure path have tests.
+  * The feature was actually run, not only unit-tested.
+  * The README says how to run it, the key design decisions with their trade-offs, and next steps.
+* **Verify before claiming done.** Run the tests and the feature, and report the real output.
+  Never write "should work".
+* **Public repo hygiene.** Never commit secrets, `.env` files, tokens or personal data. Read config
+  from environment variables and fail visibly when a required one is missing. Keep commits small
+  with clear messages.
+* **Simplicity.** Prefer boring, readable code over clever code. Keep functions short and
+  single-purpose.
+* **Dependencies.** Add a package only when the standard library can't do the job, and say why in
+  the commit message.
+
 ## Agent Behavior
 * Open PRs as draft.
 * When reviewing a PR, only use review event `COMMENT`. Never approve or request changes.
