@@ -17,6 +17,51 @@ pyproject.toml  source of truth for dependencies. Add them with `uv add`, never 
 * Put new code in `project/impl/` (or `project/lib/` if more than one feature will use it).
   Add the empty `__init__.py` for every new package folder.
 
+## Clean, Readable Code (highest priority)
+Readable code is the most valued quality here. Code should be easy to follow and read like a
+story: a reader sees what happens, in order, without decoding anything. When readability and
+cleverness or brevity conflict, choose readability.
+
+**Names**
+* Name things for what they mean, not what they are. `overdue_invoices` beats `data`, `lst`,
+  `res`, `tmp` or `x`. No single-letter names except a short loop index or a comprehension
+  variable.
+* Functions are verbs that say what they do: `fetch_active_users`, `parse_config`,
+  `is_expired`. A reader should know what a function does and returns without opening it.
+* Booleans read as a question: `is_valid`, `has_access`, `should_retry`.
+* Use one word per concept across the codebase (don't mix `fetch`, `get`, `load` and `retrieve`
+  for the same idea).
+* A name that needs a comment to explain it is the wrong name. Rename it.
+* Don't abbreviate unless the abbreviation is universal (`id`, `url`, `http`).
+* No magic numbers or strings. Give them a named constant: `MAX_RETRIES = 3`.
+
+**Structure: read top to bottom like a story**
+* A function does one thing, at one level of abstraction. A high-level function reads as a short
+  list of steps, each a call to a well-named helper:
+  ```python
+  def process_order(*, order_id: str) -> Receipt:
+      order = load_order(order_id=order_id)
+      validate_stock(order=order)
+      payment = charge_customer(order=order)
+      return create_receipt(order=order, payment=payment)
+  ```
+* Keep functions short (about 15 lines). If a body has several steps, extract each into a named
+  helper. The helper's name replaces a comment.
+* Few parameters (3 or fewer is a good target). Group more into a model or dataclass.
+* Avoid deep nesting. Use early returns and guard clauses to handle the edge cases first, so the
+  main path stays flat and on the left.
+* Put a function's helpers directly below it, in the order they are called, so the file reads
+  top-down.
+* Name intermediate values instead of chaining long expressions. Prefer
+  `is_eligible = age >= MIN_AGE and has_consent` over a condition spread over one `if` line.
+* Prefer plain, obvious code over tricks (nested comprehensions, one-liners with several
+  conditions, clever operator use).
+* Delete dead code and unused names. Don't leave commented-out code.
+
+**Comments**
+* Good names and small functions replace most comments. Add a comment only for the why: a
+  non-obvious constraint, a business rule, or a workaround.
+
 ## Imports
 * All imports at the top of the file. No lazy imports inside functions, except to break a circular
   import or to avoid loading a heavy SDK at module load. Then add an inline comment with the reason.
@@ -278,8 +323,8 @@ For a short feature or MVP task, ship the smallest thing that works, and prove i
 * **Public repo hygiene.** Never commit secrets, `.env` files, tokens or personal data. Read config
   from environment variables and fail visibly when a required one is missing. Keep commits small
   with clear messages.
-* **Simplicity.** Prefer boring, readable code over clever code. Keep functions short and
-  single-purpose.
+* **Readability.** Follow "Clean, Readable Code" above. It outranks speed of delivery and
+  brevity.
 * **Dependencies.** Add a package only when the standard library can't do the job, and say why in
   the commit message.
 
