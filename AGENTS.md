@@ -30,14 +30,83 @@ code and when reviewing it.
 * Design a Protocol or API around the distinct operations the caller performs (`do_x()`, `do_y()`),
   not one generic method that takes a payload and branches on its type or a `dict`.
 
-## Pydantic and Enums
-* Use Pydantic `BaseModel` for data validation and serialization. Handle validation errors
-  explicitly.
+## Pydantic
+Pydantic turns untyped data (JSON, a request body, a DB row, a config file) into a typed Python
+object, and rejects the data if it doesn't match. Use Pydantic v2.
+
+**Why:** the data is checked once, at the edge of the system. After that, the rest of the code can
+trust the types and doesn't need `isinstance` checks or `dict.get(...)` guesses.
+
+**Define a model** by subclassing `BaseModel` and declaring typed fields:
+```python
+from pydantic import BaseModel, Field
+
+class User(BaseModel):
+    id: str
+    email: str
+    age: int = Field(ge=0)          # constraint: must be >= 0
+    nickname: str | None = None     # optional field, defaults to None
+    tags: list[str] = Field(default_factory=list)   # mutable default, never `= []`
+```
+
+**Parse and validate** incoming data by building the model from it:
+```python
+user = User(**payload)                 # from keyword arguments
+user = User.model_validate(payload)    # from a dict
+user = User.model_validate_json(raw)   # from a JSON string
+```
+If the data is wrong (missing field, wrong type, constraint broken) Pydantic raises
+`ValidationError`. Catch it at the boundary where the data comes in, and turn it into a clear
+error for the caller. Don't catch it deeper in the code.
+```python
+from pydantic import ValidationError
+
+try:
+    user = User.model_validate(payload)
+except ValidationError as e:
+    logging.warning("Invalid user payload", extra={"errors": e.errors()})
+    raise BadRequestError("Invalid user payload") from e
+```
+
+**Serialize** with `model_dump` (to a dict) or `model_dump_json` (to a JSON string):
+```python
+user.model_dump(exclude_none=True)   # drops fields that are None
+user.model_dump_json()
+```
+Never use the old v1 methods `dict()`, `json()`, `parse_obj()`, `parse_raw()`.
+
+**Rules**
+* Use a `BaseModel` for data that crosses a boundary: API requests and responses, stored records,
+  config, messages. Use a plain `dataclass` for small internal values that are never parsed from
+  outside (for example a function's multi-value return).
+* Annotate every field. No bare `dict` or `Any` when the shape is known. Make it a nested model.
+* A field with a sensible default, or that may be absent, is optional (`X | None = None`). Don't
+  make fields required just because they are usually present.
+* Use `Field(...)` for constraints (`ge`, `le`, `min_length`, `pattern`) instead of checking them
+  by hand later.
+* Use an Enum for a field with a fixed set of values, not a free `str`.
+* Put custom checks in `@field_validator` (one field) or `@model_validator` (several fields).
+  Keep validators small, and have them raise `ValueError`.
+* Never use a mutable default like `= []` or `= {}`. Use `Field(default_factory=list)`.
 * Serialize with `model_dump(exclude_none=True)`, never `dict()`.
-* Enums are string-based, with UPPERCASE values and descriptive names.
+* Handle `ValidationError` explicitly at the boundary. Never swallow it with a bare `except`.
+* Models are data only. Keep business logic and I/O out of them.
+* Share a model through a `models.py` file, not by copying it between modules.
+
+## Enums and Constants
+* Enums are string-based, with UPPERCASE values and descriptive names:
+  ```python
+  from enum import Enum
+
+  class Status(str, Enum):
+      ACTIVE = "ACTIVE"
+      DISABLED = "DISABLED"
+  ```
 * Constants are UPPERCASE. Group related constants in an Enum. Document purpose and units.
-* Schema migrations: rename misleading legacy field names in the same change that changes the type.
-  Migration shims raise on an unexpected input shape. They never silently return it.
+
+## Schema Migrations
+* Rename misleading legacy field names in the same change that changes the type.
+* Migration shims raise on an unexpected input shape. They never silently return it.
 
 ## Error Handling
 * Create specific exception classes. Write descriptive messages with context.
