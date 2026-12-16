@@ -155,24 +155,28 @@ Never use the old v1 methods `dict()`, `json()`, `parse_obj()`, `parse_raw()`.
 * Never mention the current PR, stage, ticket or work item in a comment. It rots.
 
 ## Testing
-* Use pytest only.
-* `import pytest_check as check` and use it for every check: `check.equal`, `check.is_true`,
-  `check.is_in`, `check.is_instance`, `check.not_equal`, `check.is_not_none`, `check.greater`.
-  Use plain `assert` only where the test cannot continue after that line.
-* Use `@pytest.mark.parametrize` for multiple scenarios, always with descriptive `ids=[...]`.
-* Mark long-running or integration tests with `@pytest.mark.nightly`.
-* Mock cloud and external resources, but don't over-mock. Mock at the right level: patch the
-  dependency at the call site instead of rebuilding real infrastructure objects.
-* `with patch(...)` only mocks inside its block. A helper that patches, builds an object and returns
-  it leaves the test running against the real dependency. Use the `@patch` decorator, a fixture, or
-  pass collaborators in as constructor arguments.
-* Use `tempfile.TemporaryDirectory()` when a test needs a temp dir.
-* Keep test data in JSON files under `tests/resources/`, split into valid and invalid cases.
-* The tests folder mirrors the source folder. `pkg/handlers/data_handler.py` is tested in
-  `tests/pkg/handlers/test_data_handler.py`. Name test files `test_<source_file>.py`, or
-  `test_<source_file>_<feature>.py` when tests span files.
-* Name test functions after the scenario: `test_parse_config_missing_key`.
-* Test success and failure paths, edge cases and boundaries. Keep tests small and atomic.
+Plain pytest. No cloud, no external services, no special test environment.
+
+* Use pytest only. Run all tests with `pytest`, one file with `pytest tests/test_x.py`, one test
+  with `pytest tests/test_x.py::test_name`.
+* Use plain `assert`: `assert result == expected`.
+* Put tests in `tests/`, in files named `test_<source_file>.py`. Name each test after its
+  scenario: `test_parse_config_missing_key`.
+* Test the success path, the failure path (`with pytest.raises(SomeError):`), and edge cases.
+* Use `@pytest.mark.parametrize` to run one test over several inputs, with descriptive `ids=[...]`:
+  ```python
+  @pytest.mark.parametrize(
+      "value, expected",
+      [("5", 5), ("0", 0)],
+      ids=["positive", "zero"],
+  )
+  def test_parse_int(value: str, expected: int) -> None:
+      assert parse_int(value=value) == expected
+  ```
+* Use the built-in `tmp_path` fixture when a test needs a temp file or folder.
+* Mock only what you must (network calls, time, randomness). Use `monkeypatch` or
+  `unittest.mock.patch`, and patch it where the code under test uses it.
+* Keep tests small: one behavior per test.
 
 ## Agent Behavior
 * Open PRs as draft.
