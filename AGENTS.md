@@ -168,6 +168,76 @@ Never use the old v1 methods `dict()`, `json()`, `parse_obj()`, `parse_raw()`.
 * Comments explain why, never what. Don't restate the code.
 * Never mention the current PR, stage, ticket or work item in a comment. It rots.
 
+## Concurrency, Race Conditions and Idempotency
+Think about these whenever code touches shared state or does more than one write. Walk each flow
+twice: as two requests running at the same time, and as a failure right after each step followed by
+a retry with the same input.
+
+**Race conditions**
+* A race happens when the result depends on the order of two things running at once. The classic
+  case is check-then-act: read a value, decide, then write. Another caller can change the value
+  between the read and the write.
+* Make the check and the write one atomic step. Use a lock for shared in-memory state, and for
+  a database or other store use a conditional write, a unique constraint, or a transaction.
+  Don't rely on a separate "does it exist?" read before the write.
+* Read your own writes: a read right after a write may return stale data on an eventually
+  consistent store. Ask for a strongly consistent read where the code depends on it.
+* Keep shared mutable state to a minimum. Prefer passing values in and returning results over
+  global or module-level state.
+* Write order: a failure between two writes must leave a valid state that a retry completes. Do the
+  write that makes the change visible or final last.
+
+```python
+# Bad: two callers can both pass the check and both insert
+if not exists(key=key):
+    insert(key=key, value=value)
+
+# Good: the store enforces it atomically, and the loser gets a clear error
+insert_if_absent(key=key, value=value)   # raises ItemAlreadyExistsError
+```
+
+**Threads and parallel work**
+* Use threads to speed up I/O-bound work (network calls, disk, DB queries) that is independent per
+  item. Use `concurrent.futures.ThreadPoolExecutor` with a bounded `max_workers`. Don't spawn
+  one thread per item without a limit.
+* Threads don't speed up CPU-bound Python code. Use `ProcessPoolExecutor` for that, or don't
+  parallelize it.
+* Only parallelize work that is independent. If the items share state, protect it with a
+  `threading.Lock`, or have each worker return its result and merge in the main thread.
+* Collect results with `as_completed` or `executor.map`. Handle each future's exception
+  explicitly so one failed item doesn't silently vanish or discard the others.
+* Put retries and timeouts on each single call inside the worker, not around the whole batch.
+* Use `with` for executors and locks so they always clean up.
+* Don't mutate a shared list or dict from several threads without a lock. Prefer returning values.
+
+```python
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+def fetch_all(*, ids: list[str]) -> dict[str, Item]:
+    results: dict[str, Item] = {}
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        futures = {executor.submit(fetch_one, item_id=i): i for i in ids}
+        for future in as_completed(futures):
+            results[futures[future]] = future.result()   # re-raises that item's error
+    return results
+```
+
+**Idempotency**
+* An operation is idempotent when running it twice gives the same final state as running it once.
+  It matters wherever a retry, a duplicate message, a double click, or two concurrent callers can
+  repeat it: creating records, charging or sending something, publishing events, queue consumers.
+* It isn't needed everywhere. A pure read or a plain overwrite is already safe. Add it where
+  repeating the operation would cause harm (duplicate rows, double charges, repeated emails).
+* Techniques:
+  * Base the follow-up write on the stored state ("make sure X holds for what the row has now"),
+    not on "this request changed something". A retry then finishes unfinished work.
+  * Use a caller-supplied idempotency key, or a natural unique key, and store it. A repeated
+    key returns the first result and does nothing else.
+  * Use upsert or a conditional write instead of insert-then-update.
+  * Skip a side effect (email, event) when the state is already right.
+* Retry safety and idempotency go together: only retry an operation that is idempotent or
+  that is guarded by an idempotency key.
+
 ## Testing
 Plain pytest. No cloud, no external services, no special test environment.
 
